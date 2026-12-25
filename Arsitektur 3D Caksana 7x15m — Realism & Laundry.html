@@ -1,0 +1,1620 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Studio 3D — Rumah Minimalis Tropis 7×15m (Realism & Laundry)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js ES Modules Importmap -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            background-color: #0f172a;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.13);
+        }
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.35);
+            border-radius: 9999px;
+        }
+        .sidebar-collapsed {
+            transform: translateX(calc(-100% - 24px));
+        }
+        .minimap-hidden {
+            transform: translateY(calc(100% + 24px));
+            opacity: 0;
+            pointer-events: none;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(148, 163, 184, 0.28);
+            height: 6px;
+            border-radius: 9999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 17px;
+            height: 17px;
+            border-radius: 50%;
+            background: #f59e0b;
+            cursor: pointer;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+        }
+        .map-room {
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .map-room:hover {
+            filter: brightness(1.25);
+        }
+        .map-room.active {
+            stroke: #f59e0b;
+            stroke-width: 2.5;
+            filter: brightness(1.3);
+        }
+    </style>
+</head>
+<body class="text-slate-100">
+
+    <!-- 3D Viewport -->
+    <div id="canvas-container"></div>
+
+    <!-- Top-Left Controls Bar -->
+    <div class="fixed top-4 left-4 z-30 flex items-center gap-2">
+        <button id="toggle-sidebar-btn"
+            class="glass-panel text-white px-3.5 py-2.5 rounded-xl shadow-lg flex items-center gap-2 hover:bg-slate-800/90 transition-all text-xs sm:text-sm font-medium">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+            <span class="hidden sm:inline">Panel Kontrol</span>
+        </button>
+        <button id="toggle-minimap-btn"
+            class="glass-panel text-white px-3.5 py-2.5 rounded-xl shadow-lg flex items-center gap-2 hover:bg-slate-800/90 transition-all text-xs sm:text-sm font-medium">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+            </svg>
+            <span class="hidden sm:inline">Denah 2D</span>
+        </button>
+    </div>
+
+    <!-- Top-Right Sun & Time Pill -->
+    <div class="fixed top-4 right-4 z-20 glass-panel px-4 py-2 rounded-xl shadow-lg flex items-center gap-3 text-xs sm:text-sm">
+        <div class="text-amber-400">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clip-rule="evenodd"/>
+            </svg>
+        </div>
+        <div>
+            <div id="time-display" class="font-semibold text-white leading-tight">10:30 WIB</div>
+            <div id="light-status" class="text-[11px] text-slate-300 leading-tight">Cahaya Pagi Optimal</div>
+        </div>
+    </div>
+
+    <!-- Collapsible Left Sidebar -->
+    <aside id="sidebar"
+        class="fixed top-16 left-4 bottom-4 w-[calc(100vw-2rem)] sm:w-80 z-20 glass-panel rounded-2xl shadow-2xl flex flex-col transition-transform duration-300 ease-out overflow-hidden">
+        
+        <!-- Header -->
+        <div class="p-4 border-b border-white/10 flex items-center justify-between">
+            <div>
+                <h1 class="text-sm font-bold text-white tracking-tight">Caksana Tropical 7×15m</h1>
+                <p class="text-[11px] text-slate-400">Minimalis 2 Lt • Courtyard • Laundry</p>
+            </div>
+            <button id="close-sidebar-btn" class="p-1.5 rounded-lg hover:bg-white/10 text-slate-300" title="Sembunyikan Panel">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Tabs -->
+        <div class="grid grid-cols-3 gap-1 p-2 bg-slate-900/50 border-b border-white/10 text-xs font-medium">
+            <button data-tab="explore" class="tab-btn py-2 rounded-lg bg-amber-500 text-slate-950 font-semibold transition-all">Eksplorasi</button>
+            <button data-tab="customize" class="tab-btn py-2 rounded-lg text-slate-300 hover:bg-white/10 transition-all">Kustomisasi</button>
+            <button data-tab="lighting" class="tab-btn py-2 rounded-lg text-slate-300 hover:bg-white/10 transition-all">Cahaya</button>
+        </div>
+
+        <!-- Scrollable Body -->
+        <div class="flex-1 overflow-y-auto custom-scroll p-4 space-y-5">
+
+            <!-- TAB 1: EKSPLORASI -->
+            <div id="tab-explore" class="tab-content space-y-5">
+                <div>
+                    <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Mode Tampilan</h2>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <button data-view="cutaway" class="view-btn py-2.5 px-3 rounded-xl bg-amber-500/20 border border-amber-400/60 text-amber-200 font-medium text-left transition-all">
+                            Potongan 3D
+                        </button>
+                        <button data-view="exterior" class="view-btn py-2.5 px-3 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 text-left transition-all">
+                            Fasad Utuh
+                        </button>
+                        <button data-view="floor1" class="view-btn py-2.5 px-3 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 text-left transition-all">
+                            Hanya Lantai 1
+                        </button>
+                        <button data-view="floor2" class="view-btn py-2.5 px-3 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 text-left transition-all">
+                            Hanya Lantai 2
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Navigasi Ruangan</h2>
+                    <div class="grid grid-cols-1 gap-1.5 text-xs">
+                        <button data-room="overview" class="room-btn flex items-center justify-between py-2.5 px-3 rounded-xl bg-white/15 border border-white/25 text-white font-medium transition-all">
+                            <span>Potongan Keseluruhan</span>
+                            <span class="text-[10px] text-slate-300">Maket 3D</span>
+                        </button>
+                        <button data-room="facade" class="room-btn flex items-center justify-between py-2.5 px-3 rounded-xl bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 transition-all">
+                            <span>Fasad Depan & Carport</span>
+                            <span class="text-[10px] text-slate-400">Eksterior</span>
+                        </button>
+                        <button data-room="foyer_kitchen" class="room-btn flex items-center justify-between py-2.5 px-3 rounded-xl bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 transition-all">
+                            <span>Foyer, Dapur & Makan</span>
+                            <span class="text-[10px] text-slate-400">Lt. 1 Depan</span>
+                        </button>
+                        <button data-room="living" class="room-btn flex items-center justify-between py-2.5 px-3 rounded-xl bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 transition-all">
+                            <span>Ruang Tamu</span>
+                            <span class="text-[10px] text-slate-400">Lt. 1 Kiri</span>
+                        </button>
+                        <button data-room="courtyard" class="room-btn flex items-center justify-between py-2.5 px-3 rounded-xl bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 transition-all">
+                            <span>Taman Tengah (Void)</span>
+                            <span class="text-[10px] text-emerald-400">Jantung Cahaya</span>
+                        </button>
+                        <button data-room="bedrooms_l1" class="room-btn flex items-center justify-between py-2.5 px-3 rounded-xl bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 transition-all">
+                            <span>2 Kamar Berhadapan</span>
+                            <span class="text-[10px] text-slate-400">Lt. 1 Kanan</span>
+                        </button>
+                        <button data-room="corridor_l2" class="room-btn flex items-center justify-between py-2.5 px-3 rounded-xl bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 transition-all">
+                            <span>Koridor & Reading Area</span>
+                            <span class="text-[10px] text-slate-400">Lt. 2 Kiri</span>
+                        </button>
+                        <button data-room="laundry" class="room-btn flex items-center justify-between py-2.5 px-3 rounded-xl bg-sky-500/15 border border-sky-400/40 text-sky-100 hover:bg-sky-500/25 transition-all">
+                            <span>✨ Ruang Cuci & Jemur</span>
+                            <span class="text-[10px] text-sky-300 font-semibold">Lt. 2 Belakang</span>
+                        </button>
+                        <button data-room="flex_front" class="room-btn flex items-center justify-between py-2.5 px-3 rounded-xl bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 transition-all">
+                            <span>Kamar Kosong A (Depan)</span>
+                            <span class="text-[10px] text-amber-300">Lt. 2</span>
+                        </button>
+                        <button data-room="flex_back" class="room-btn flex items-center justify-between py-2.5 px-3 rounded-xl bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 transition-all">
+                            <span>Kamar Kosong B (Belakang)</span>
+                            <span class="text-[10px] text-amber-300">Lt. 2</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: KUSTOMISASI -->
+            <div id="tab-customize" class="tab-content hidden space-y-5">
+                <!-- Sliding Doors Control -->
+                <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-white">Pintu Kaca Geser Taman</span>
+                        <span id="door-pct-label" class="text-[11px] font-semibold text-emerald-400">Tertutup</span>
+                    </div>
+                    <input type="range" id="door-slider" min="0" max="1" step="0.05" value="0" class="w-full">
+                </div>
+
+                <!-- Variasi Taman Tengah -->
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                        Gaya Taman Tengah (Courtyard)
+                    </label>
+                    <select id="courtyard-select" class="w-full bg-slate-800/90 border border-white/15 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400">
+                        <option value="tropical">Taman Tropis & Bangku Dek</option>
+                        <option value="pond">Kolam Ikan Koi (Animasi)</option>
+                        <option value="zen">Zen Garden (Kerikil & Bambu)</option>
+                    </select>
+                </div>
+
+                <!-- Kamar Kosong A Depan Lt.2 -->
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                        Isi Kamar Kosong A — Depan (Lt. 2)
+                    </label>
+                    <select id="flex-front-select" class="w-full bg-slate-800/90 border border-white/15 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400">
+                        <option value="empty">Kosong (Default)</option>
+                        <option value="bedroom">Kamar Tidur Utama</option>
+                        <option value="office">Ruang Kerja / Studio</option>
+                        <option value="lounge">Ruang Santai / Gym</option>
+                    </select>
+                </div>
+
+                <!-- Kamar Kosong B Belakang Lt.2 -->
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                        Isi Kamar Kosong B — Belakang (Lt. 2)
+                    </label>
+                    <select id="flex-back-select" class="w-full bg-slate-800/90 border border-white/15 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400">
+                        <option value="empty">Kosong (Default)</option>
+                        <option value="bedroom">Kamar Tidur Anak</option>
+                        <option value="office">Ruang Kerja / Studio</option>
+                        <option value="lounge">Ruang Santai / Gym</option>
+                    </select>
+                </div>
+
+                <!-- Warna Dinding -->
+                <div>
+                    <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Tema Warna Dinding</h2>
+                    <div class="grid grid-cols-3 gap-2 text-[11px]">
+                        <button data-wall="#d8dade" class="wall-btn p-2 rounded-xl bg-white/15 border border-amber-400 flex flex-col items-center gap-1.5 transition-all">
+                            <span class="w-6 h-6 rounded-full border border-white/30" style="background:#d8dade"></span>
+                            <span class="text-center leading-tight">Abu Caksana</span>
+                        </button>
+                        <button data-wall="#f4f2ec" class="wall-btn p-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 flex flex-col items-center gap-1.5 transition-all">
+                            <span class="w-6 h-6 rounded-full border border-white/30" style="background:#f4f2ec"></span>
+                            <span class="text-center leading-tight">Putih Hangat</span>
+                        </button>
+                        <button data-wall="#e8dfd1" class="wall-btn p-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 flex flex-col items-center gap-1.5 transition-all">
+                            <span class="w-6 h-6 rounded-full border border-white/30" style="background:#e8dfd1"></span>
+                            <span class="text-center leading-tight">Krem Tropis</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Warna Kayu Conwood -->
+                <div>
+                    <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Warna Kayu Conwood</h2>
+                    <div class="grid grid-cols-3 gap-2 text-[11px]">
+                        <button data-wood="#a97042" class="wood-btn p-2 rounded-xl bg-white/15 border border-amber-400 flex flex-col items-center gap-1.5 transition-all">
+                            <span class="w-6 h-6 rounded-full border border-white/30" style="background:#a97042"></span>
+                            <span class="text-center leading-tight">Jati Hangat</span>
+                        </button>
+                        <button data-wood="#d1ae82" class="wood-btn p-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 flex flex-col items-center gap-1.5 transition-all">
+                            <span class="w-6 h-6 rounded-full border border-white/30" style="background:#d1ae82"></span>
+                            <span class="text-center leading-tight">Oak Terang</span>
+                        </button>
+                        <button data-wood="#5c3a21" class="wood-btn p-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 flex flex-col items-center gap-1.5 transition-all">
+                            <span class="w-6 h-6 rounded-full border border-white/30" style="background:#5c3a21"></span>
+                            <span class="text-center leading-tight">Walnut Gelap</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: CAHAYA -->
+            <div id="tab-lighting" class="tab-content hidden space-y-5">
+                <div class="p-4 rounded-xl bg-white/5 border border-white/10 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-white">Simulasi Matahari</span>
+                        <span id="slider-time-label" class="text-xs font-bold text-amber-400">10:30</span>
+                    </div>
+                    <input type="range" id="time-slider" min="6" max="21" step="0.1" value="10.5" class="w-full">
+                    <div class="flex justify-between text-[10px] text-slate-400">
+                        <span>06:00</span>
+                        <span>12:00</span>
+                        <span>17:30</span>
+                        <span>21:00</span>
+                    </div>
+                    <button id="timelapse-btn"
+                        class="w-full py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs flex items-center justify-center gap-2 transition-all shadow-md">
+                        <svg id="timelapse-icon" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/>
+                        </svg>
+                        <span id="timelapse-label">Putar Otomatis (Timelapse)</span>
+                    </button>
+                </div>
+
+                <div>
+                    <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Preset Waktu</h2>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <button data-time="7.25" class="preset-time-btn py-2 px-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-left">🌅 Pagi (07:15)</button>
+                        <button data-time="12.0" class="preset-time-btn py-2 px-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-left">☀️ Siang (12:00)</button>
+                        <button data-time="16.75" class="preset-time-btn py-2 px-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-left">🌇 Sore (16:45)</button>
+                        <button data-time="20.0" class="preset-time-btn py-2 px-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-left">🌙 Malam (20:00)</button>
+                    </div>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/25 text-[11px] text-amber-100/90 leading-relaxed">
+                    <strong>Cahaya & Sirkulasi Udara:</strong> Inner courtyard tanpa atap menerangi lantai 1 & 2, sementara <strong>Ruang Cuci & Jemur</strong> di belakang lantai 2 memakai atap skylight transparan + dinding roster agar pakaian cepat kering dan bebas tampias.
+                </div>
+            </div>
+        </div>
+
+        <div class="p-2.5 border-t border-white/10 bg-slate-900/60 text-[10px] text-slate-400 text-center">
+            Geser putar • Scroll/Cubit zoom • Klik kanan geser
+        </div>
+    </aside>
+
+    <!-- Interactive 2D Floorplan Mini-Map (Bottom-Right) -->
+    <div id="minimap-panel"
+        class="fixed bottom-4 right-4 z-20 glass-panel rounded-2xl p-3.5 shadow-2xl w-64 transition-all duration-300">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-white">Denah 2D Interaktif</span>
+            <div class="flex bg-slate-900/70 rounded-lg p-0.5 text-[10px]">
+                <button id="map-btn-l1" class="px-2 py-1 rounded-md bg-amber-500 text-slate-950 font-semibold">Lt. 1</button>
+                <button id="map-btn-l2" class="px-2 py-1 rounded-md text-slate-300 hover:text-white">Lt. 2</button>
+            </div>
+        </div>
+        <p class="text-[10px] text-slate-400 mb-2">Klik ruangan untuk terbang ke lokasi</p>
+
+        <!-- SVG Floor 1 -->
+        <svg id="svg-floor1" viewBox="0 0 140 300" class="w-full h-56 rounded-xl bg-slate-900/80 border border-white/10">
+            <rect data-room="facade" x="2" y="2" width="136" height="62" rx="4" fill="#334155" stroke="#64748b" stroke-width="1" class="map-room"/>
+            <text x="70" y="36" fill="#cbd5e1" font-size="9" text-anchor="middle" pointer-events="none">CARPORT &amp; TERAS</text>
+
+            <rect data-room="foyer_kitchen" x="2" y="66" width="136" height="46" rx="3" fill="#475569" stroke="#94a3b8" stroke-width="1" class="map-room"/>
+            <text x="70" y="92" fill="#f1f5f9" font-size="8.5" text-anchor="middle" pointer-events="none">FOYER • DAPUR &amp; MAKAN</text>
+
+            <rect data-room="living" x="2" y="114" width="64" height="90" rx="3" fill="#3b4d63" stroke="#94a3b8" stroke-width="1" class="map-room"/>
+            <text x="34" y="162" fill="#f1f5f9" font-size="8.5" text-anchor="middle" pointer-events="none">RUANG TAMU</text>
+
+            <rect data-room="bedrooms_l1" x="68" y="114" width="70" height="60" rx="3" fill="#4b5563" stroke="#94a3b8" stroke-width="1" class="map-room"/>
+            <text x="103" y="147" fill="#f1f5f9" font-size="8.5" text-anchor="middle" pointer-events="none">KAMAR 1</text>
+
+            <rect data-room="courtyard" x="68" y="176" width="70" height="62" rx="3" fill="#166534" stroke="#4ade80" stroke-width="1.2" class="map-room"/>
+            <text x="103" y="205" fill="#dcfce7" font-size="8.5" font-weight="bold" text-anchor="middle" pointer-events="none">TAMAN</text>
+            <text x="103" y="216" fill="#bbf7d0" font-size="7" text-anchor="middle" pointer-events="none">(VOID)</text>
+
+            <rect data-room="overview" x="2" y="206" width="64" height="92" rx="3" fill="#334155" stroke="#94a3b8" stroke-width="1" class="map-room"/>
+            <text x="34" y="254" fill="#cbd5e1" font-size="8" text-anchor="middle" pointer-events="none">TANGGA &amp; KM</text>
+
+            <rect data-room="bedrooms_l1" x="68" y="240" width="70" height="58" rx="3" fill="#4b5563" stroke="#94a3b8" stroke-width="1" class="map-room"/>
+            <text x="103" y="272" fill="#f1f5f9" font-size="8.5" text-anchor="middle" pointer-events="none">KAMAR 2</text>
+        </svg>
+
+        <!-- SVG Floor 2 (Includes Ruang Cuci & Jemur) -->
+        <svg id="svg-floor2" viewBox="0 0 140 300" class="w-full h-56 rounded-xl bg-slate-900/80 border border-white/10 hidden">
+            <rect data-room="facade" x="2" y="2" width="136" height="56" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1" stroke-dasharray="3 2" class="map-room"/>
+            <text x="70" y="34" fill="#94a3b8" font-size="8" text-anchor="middle" pointer-events="none">BALKON &amp; KANOPI</text>
+
+            <rect data-room="corridor_l2" x="2" y="60" width="64" height="178" rx="3" fill="#3b4d63" stroke="#94a3b8" stroke-width="1" class="map-room"/>
+            <text x="34" y="142" fill="#f1f5f9" font-size="8" text-anchor="middle" pointer-events="none">2ND LIVING</text>
+            <text x="34" y="154" fill="#cbd5e1" font-size="7.5" text-anchor="middle" pointer-events="none">&amp; READING</text>
+
+            <rect data-room="flex_front" x="68" y="60" width="70" height="114" rx="3" fill="#78350f" stroke="#f59e0b" stroke-width="1" class="map-room"/>
+            <text x="103" y="114" fill="#fef3c7" font-size="8" text-anchor="middle" pointer-events="none">KAMAR KOSONG A</text>
+            <text x="103" y="125" fill="#fde68a" font-size="7.5" text-anchor="middle" pointer-events="none">(DEPAN)</text>
+
+            <rect data-room="courtyard" x="68" y="176" width="70" height="62" rx="3" fill="#064e3b" stroke="#4ade80" stroke-width="1.2" stroke-dasharray="4 2" class="map-room"/>
+            <text x="103" y="210" fill="#6ee7b7" font-size="8.5" text-anchor="middle" pointer-events="none">VOID TAMAN</text>
+
+            <!-- Ruang Cuci & Jemur (Back-Left Floor 2) -->
+            <rect data-room="laundry" x="2" y="240" width="64" height="58" rx="3" fill="#0369a1" stroke="#38bdf8" stroke-width="1.5" class="map-room"/>
+            <text x="34" y="266" fill="#e0f2fe" font-size="8" font-weight="bold" text-anchor="middle" pointer-events="none">CUCI &amp; JEMUR</text>
+            <text x="34" y="277" fill="#bae6fd" font-size="6.8" text-anchor="middle" pointer-events="none">(SKYLIGHT)</text>
+
+            <rect data-room="flex_back" x="68" y="240" width="70" height="58" rx="3" fill="#78350f" stroke="#f59e0b" stroke-width="1" class="map-room"/>
+            <text x="103" y="267" fill="#fef3c7" font-size="8" text-anchor="middle" pointer-events="none">KAMAR KOSONG B</text>
+            <text x="103" y="278" fill="#fde68a" font-size="7.5" text-anchor="middle" pointer-events="none">(BELAKANG)</text>
+        </svg>
+    </div>
+
+    <!-- Bottom Center Floating Info Toast -->
+    <div id="info-card"
+        class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 glass-panel rounded-2xl px-4 py-3 shadow-2xl max-w-sm w-[calc(100vw-2rem)] transition-all duration-300 opacity-0 pointer-events-none translate-y-4">
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <div class="flex items-center gap-2">
+                    <h3 id="info-title" class="text-xs sm:text-sm font-bold text-white">Ruang Tamu</h3>
+                    <span id="info-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-medium">Lt. 1</span>
+                </div>
+                <p id="info-desc" class="text-[11px] text-slate-300 mt-1 leading-relaxed"></p>
+            </div>
+            <button id="close-info-btn" class="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // =========================================================================
+        // 1. PROCEDURAL CANVAS TEXTURE GENERATORS (Realism Upgrade)
+        // =========================================================================
+        function createTileTexture(baseHex, lineHex, gridCount = 4, noiseAmt = 6) {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = baseHex;
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Subtle marble/granite veins
+            ctx.strokeStyle = 'rgba(180,180,180,0.16)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 18; i++) {
+                ctx.beginPath();
+                let x = Math.random() * 512, y = Math.random() * 512;
+                ctx.moveTo(x, y);
+                for (let s = 0; s < 5; s++) {
+                    x += (Math.random() - 0.5) * 140;
+                    y += (Math.random() - 0.5) * 140;
+                    ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+
+            // Grout lines (80x80cm look)
+            const step = 512 / gridCount;
+            ctx.strokeStyle = lineHex;
+            ctx.lineWidth = 2;
+            for (let i = 0; i <= gridCount; i++) {
+                ctx.beginPath(); ctx.moveTo(i * step, 0); ctx.lineTo(i * step, 512); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, i * step); ctx.lineTo(512, i * step); ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(3, 3);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createWoodTexture(baseHex = '#a97042', darkHex = '#7c4d28') {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = baseHex;
+            ctx.fillRect(0, 0, 512, 512);
+            for (let i = 0; i < 120; i++) {
+                ctx.fillStyle = i % 2 === 0 ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.04)';
+                ctx.fillRect(0, Math.random() * 512, 512, 2 + Math.random() * 5);
+            }
+            ctx.strokeStyle = darkHex;
+            ctx.globalAlpha = 0.25;
+            for (let y = 0; y < 512; y += 64) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 2);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createPlasterTexture(baseHex = '#d8dade') {
+            const c = document.createElement('canvas');
+            c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = baseHex;
+            ctx.fillRect(0, 0, 256, 256);
+            for (let i = 0; i < 3500; i++) {
+                const v = Math.random() > 0.5 ? 255 : 0;
+                ctx.fillStyle = `rgba(${v},${v},${v},0.03)`;
+                ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(4, 4);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createTerrazzoTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#e5e7eb';
+            ctx.fillRect(0, 0, 512, 512);
+            const chips = ['#94a3b8', '#64748b', '#cbd5e1', '#d6d3d1', '#b45309', '#475569'];
+            for (let i = 0; i < 650; i++) {
+                ctx.fillStyle = chips[Math.floor(Math.random() * chips.length)];
+                ctx.beginPath();
+                ctx.arc(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 2);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createRosterTexture() {
+            // Minimalist breeze-block pattern (transparent holes + concrete frame)
+            const c = document.createElement('canvas');
+            c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#d6d8dc';
+            ctx.fillRect(0, 0, 256, 256);
+            // Cut out 2x2 geometric holes
+            ctx.globalCompositeOperation = 'destination-out';
+            const cells = 2;
+            const size = 256 / cells;
+            for (let r = 0; r < cells; r++) {
+                for (let col = 0; col < cells; col++) {
+                    const cx = col * size + size / 2;
+                    const cy = r * size + size / 2;
+                    ctx.beginPath();
+                    ctx.roundRect(col * size + 18, r * size + 18, size - 36, size - 36, 12);
+                    ctx.fill();
+                }
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(6, 4);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function createFabricTexture(baseHex = '#e8e4dc') {
+            const c = document.createElement('canvas');
+            c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = baseHex;
+            ctx.fillRect(0, 0, 256, 256);
+            ctx.fillStyle = 'rgba(0,0,0,0.04)';
+            for (let y = 0; y < 256; y += 4) ctx.fillRect(0, y, 256, 1);
+            for (let x = 0; x < 256; x += 4) ctx.fillRect(x, 0, 1, 256);
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(4, 4);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        // =========================================================================
+        // 2. GLOBAL STATE & MATERIALS
+        // =========================================================================
+        let scene, camera, renderer, controls, starField;
+        let sunLight, hemiLight, ambientLight;
+        const interiorLights = [];
+        const lampShades = [];
+        const slidingDoors = [];
+        const koiFishes = [];
+
+        let isTimelapse = false;
+        let currentHour = 10.5;
+
+        const groups = {
+            site: new THREE.Group(),
+            floor1: new THREE.Group(),
+            floor2: new THREE.Group(),
+            roofFull: new THREE.Group(),
+            roofCutaway: new THREE.Group(),
+            leftWallCutaway: new THREE.Group(),
+            courtyard: new THREE.Group(),
+            flexFront: new THREE.Group(),
+            flexBack: new THREE.Group()
+        };
+
+        const mat = {
+            wall: new THREE.MeshStandardMaterial({ color: 0xd8dade, map: createPlasterTexture('#ffffff'), roughness: 0.88, metalness: 0.02 }),
+            wallWhite: new THREE.MeshStandardMaterial({ color: 0xf7f6f2, map: createPlasterTexture('#ffffff'), roughness: 0.82, metalness: 0.02 }),
+            conwood: new THREE.MeshStandardMaterial({ color: 0xa97042, map: createWoodTexture('#ffffff', '#6b4423'), roughness: 0.62, metalness: 0.05 }),
+            charcoal: new THREE.MeshStandardMaterial({ color: 0x1e2229, roughness: 0.4, metalness: 0.6 }),
+            chrome: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.9 }),
+            floorTile: new THREE.MeshStandardMaterial({ map: createTileTexture('#f0efe9', '#d1d5db', 4), roughness: 0.22, metalness: 0.08 }),
+            floorWood: new THREE.MeshStandardMaterial({ map: createWoodTexture('#d6b28b', '#9c734b'), roughness: 0.55, metalness: 0.05 }),
+            terrazzo: new THREE.MeshStandardMaterial({ map: createTerrazzoTexture(), roughness: 0.45, metalness: 0.05 }),
+            carportTile: new THREE.MeshStandardMaterial({ map: createTileTexture('#9ca3af', '#6b7280', 6), roughness: 0.88 }),
+            roster: new THREE.MeshStandardMaterial({
+                map: createRosterTexture(),
+                transparent: true,
+                alphaTest: 0.4,
+                side: THREE.DoubleSide,
+                roughness: 0.9
+            }),
+            glass: new THREE.MeshPhysicalMaterial({
+                color: 0xdbeafe,
+                transparent: true,
+                opacity: 0.26,
+                roughness: 0.06,
+                metalness: 0.1,
+                side: THREE.DoubleSide
+            }),
+            skylight: new THREE.MeshPhysicalMaterial({
+                color: 0xe0f2fe,
+                transparent: true,
+                opacity: 0.34,
+                roughness: 0.12,
+                metalness: 0.08,
+                side: THREE.DoubleSide
+            }),
+            reflectiveGlass: new THREE.MeshPhysicalMaterial({
+                color: 0x0f172a,
+                transparent: true,
+                opacity: 0.8,
+                roughness: 0.08,
+                metalness: 0.78
+            }),
+            water: new THREE.MeshPhysicalMaterial({
+                color: 0x38bdf8,
+                transparent: true,
+                opacity: 0.68,
+                roughness: 0.05,
+                metalness: 0.18
+            }),
+            grass: new THREE.MeshStandardMaterial({ color: 0x4d7c3f, map: createPlasterTexture('#ffffff'), roughness: 0.95 }),
+            foliage: new THREE.MeshStandardMaterial({ color: 0x3d6b32, roughness: 0.85 }),
+            foliageLight: new THREE.MeshStandardMaterial({ color: 0x5d944a, roughness: 0.85 }),
+            fabricLight: new THREE.MeshStandardMaterial({ map: createFabricTexture('#ece8df'), roughness: 0.92 }),
+            fabricGrey: new THREE.MeshStandardMaterial({ map: createFabricTexture('#64748b'), roughness: 0.9 }),
+            fabricAccent: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.88 }),
+            bedding: new THREE.MeshStandardMaterial({ map: createFabricTexture('#f8fafc'), roughness: 0.85 }),
+            stone: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9 }),
+            gravel: new THREE.MeshStandardMaterial({ map: createPlasterTexture('#e2e8f0'), roughness: 0.98 }),
+            carBody: new THREE.MeshPhysicalMaterial({
+                color: 0xcbd5e1,
+                transparent: true,
+                opacity: 0.55,
+                roughness: 0.2,
+                metalness: 0.35
+            })
+        };
+
+        // Camera Smooth Transition State
+        let isTransitioning = false;
+        const targetCamPos = new THREE.Vector3(-14.5, 9.8, 4.8);
+        const targetLookAt = new THREE.Vector3(0.4, 2.8, 0.8);
+
+        // Room Presets
+        const roomPresets = {
+            overview: {
+                title: "Potongan Keseluruhan 7×15m",
+                badge: "Maket 3D",
+                desc: "Layout memanjang dengan konsep tertutup di luar dan terbuka ke inner courtyard di tengah sebagai jantung cahaya alami.",
+                pos: [-14.5, 9.8, 4.8],
+                target: [0.4, 2.8, 0.8],
+                view: "cutaway"
+            },
+            facade: {
+                title: "Fasad Depan & Carport 2 Mobil",
+                badge: "Eksterior",
+                desc: "Kanopi modern berplafon downlight, EV charger, pintu utama menyamping, jendela dapur reflektif gelap, serta massa Lt.2 beraksen conwood.",
+                pos: [-8.5, 4.8, -16.5],
+                target: [0, 3.0, -4.5],
+                view: "exterior"
+            },
+            foyer_kitchen: {
+                title: "Foyer, Dapur Letter-L & Ruang Makan",
+                badge: "Lt. 1 Depan",
+                desc: "Foyer bersekat kisi kayu menjaga privasi. Dapur letter-L lengkap dengan cooker hood & kulkas, menyatu dengan meja makan berpendant lamp.",
+                pos: [-7.5, 3.2, -3.5],
+                target: [0.8, 1.3, -3.0],
+                view: "cutaway"
+            },
+            living: {
+                title: "Ruang Tamu (Living Room)",
+                badge: "Lt. 1 Kiri",
+                desc: "Sofa 3-seater bertekstur + bantal aksen, backdrop TV full-height berpendar LED, menghadap langsung ke taman tengah lewat sliding door.",
+                pos: [-7.8, 2.7, 0.6],
+                target: [0.2, 1.3, 1.4],
+                view: "cutaway"
+            },
+            courtyard: {
+                title: "Taman Tengah (Inner Courtyard)",
+                badge: "Void 2 Lantai",
+                desc: "Taman los tanpa atap hingga ke langit dengan pohon peneduh menembus lantai 2 dan topi-topian penahan tampias hujan.",
+                pos: [-6.8, 3.8, 3.2],
+                target: [1.6, 1.8, 2.8],
+                view: "cutaway"
+            },
+            bedrooms_l1: {
+                title: "2 Kamar Tidur Berhadapan",
+                badge: "Lt. 1 Kanan",
+                desc: "Kamar Tidur 1 & 2 saling berhadapan mengapit taman tengah dengan pintu kaca geser lebar, lampu tidur hangat, dan lemari pakaian.",
+                pos: [-7.5, 4.6, 2.8],
+                target: [1.8, 1.3, 2.8],
+                view: "cutaway"
+            },
+            corridor_l2: {
+                title: "Koridor, Reading Area & 2nd Living",
+                badge: "Lt. 2 Kiri",
+                desc: "Koridor terang berjendela kaca lebar ke void taman, dilengkapi bangku baca beraksen kayu dan ruang keluarga kedua menuju balkon depan.",
+                pos: [-8.8, 5.8, 1.5],
+                target: [-0.8, 4.6, 0.5],
+                view: "cutaway"
+            },
+            laundry: {
+                title: "Ruang Cuci & Jemur Terpadu",
+                badge: "Lt. 2 Semi-Outdoor",
+                desc: "Zona servis terpadu di belakang lantai 2 dengan atap skylight transparan, dinding roster untuk sirkulasi angin, mesin cuci front-load, bak cuci, dan rak jemuran.",
+                pos: [-6.6, 5.9, 8.6],
+                target: [-1.6, 4.6, 6.2],
+                view: "cutaway"
+            },
+            flex_front: {
+                title: "Kamar Kosong A (Depan)",
+                badge: "Lt. 2 Depan",
+                desc: "Ruang luas dengan jendela kaca besar menghadap void taman tengah. Dapat dikustomisasi menjadi Kamar Tidur, Ruang Kerja, atau Gym.",
+                pos: [-7.2, 6.0, -0.5],
+                target: [1.7, 4.7, -1.6],
+                view: "cutaway"
+            },
+            flex_back: {
+                title: "Kamar Kosong B (Belakang)",
+                badge: "Lt. 2 Belakang",
+                desc: "Ruang serbaguna di sisi belakang dengan pencahayaan alami penuh dari void taman tengah.",
+                pos: [-7.2, 6.0, 6.2],
+                target: [1.7, 4.7, 5.8],
+                view: "cutaway"
+            }
+        };
+
+        // =========================================================================
+        // 3. GEOMETRY & LIGHTING HELPERS
+        // =========================================================================
+        function box(w, h, d, material, x = 0, y = 0, z = 0, cast = true, receive = true) {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+            m.position.set(x, y, z);
+            m.castShadow = cast;
+            m.receiveShadow = receive;
+            return m;
+        }
+
+        function cyl(rt, rb, h, seg, material, x = 0, y = 0, z = 0) {
+            const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), material);
+            m.position.set(x, y, z);
+            m.castShadow = true;
+            m.receiveShadow = true;
+            return m;
+        }
+
+        function addLamp(parent, x, y, z, maxInt = 1.0, isPendant = false) {
+            const shadeMat = new THREE.MeshStandardMaterial({
+                color: 0xfff7ed,
+                emissive: 0xffb347,
+                emissiveIntensity: 0.2
+            });
+            if (isPendant) {
+                parent.add(cyl(0.012, 0.012, 0.75, 6, mat.charcoal, x, y + 0.42, z));
+                const shade = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.18, 16), mat.charcoal);
+                shade.position.set(x, y, z);
+                parent.add(shade);
+                const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), shadeMat);
+                bulb.position.set(x, y - 0.07, z);
+                parent.add(bulb);
+                lampShades.push(bulb);
+            } else {
+                const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 12), shadeMat);
+                shade.position.set(x, y, z);
+                parent.add(shade);
+                lampShades.push(shade);
+            }
+
+            const pl = new THREE.PointLight(0xffb86c, 0, 7.5, 1.8);
+            pl.position.set(x, y - 0.16, z);
+            pl.userData.maxIntensity = maxInt;
+            parent.add(pl);
+            interiorLights.push(pl);
+        }
+
+        function addSlidingDoor(parent, x, y, z, w, h, d, axis, slideDelta) {
+            const g = new THREE.Group();
+            g.add(box(w, h, d, mat.glass, 0, h / 2, 0, false, false));
+            g.add(box(w + 0.01, 0.07, d + 0.01, mat.charcoal, 0, h - 0.035, 0));
+            g.add(box(w + 0.01, 0.07, d + 0.01, mat.charcoal, 0, 0.035, 0));
+            if (axis === 'x') {
+                g.add(box(0.06, h, d + 0.01, mat.charcoal, -w / 2 + 0.03, h / 2, 0));
+                g.add(box(0.06, h, d + 0.01, mat.charcoal, w / 2 - 0.03, h / 2, 0));
+            } else {
+                g.add(box(w + 0.01, h, 0.06, mat.charcoal, 0, h / 2, -d / 2 + 0.03));
+                g.add(box(w + 0.01, h, 0.06, mat.charcoal, 0, h / 2, d / 2 - 0.03));
+            }
+            g.position.set(x, y, z);
+            parent.add(g);
+            slidingDoors.push({
+                mesh: g,
+                axis,
+                closedVal: axis === 'x' ? x : z,
+                openVal: (axis === 'x' ? x : z) + slideDelta
+            });
+        }
+
+        // =========================================================================
+        // 4. BUILD SITE, CARPORT & FLOOR 1
+        // =========================================================================
+        function buildSite() {
+            const s = groups.site;
+            s.add(box(36, 0.2, 38, new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.95 }), 0, -0.22, 0, false, true));
+            s.add(box(7.2, 0.14, 15.2, mat.carportTile, 0, -0.07, 0, false, true));
+            s.add(box(7.0, 0.04, 3.3, mat.carportTile, 0, 0.02, -5.85, false, true));
+
+            // Front Garden Strip + Hidden Trash Box + EV Charger
+            s.add(box(1.9, 0.08, 0.9, mat.grass, 2.55, 0.04, -7.05, false, true));
+            for (let i = 0; i < 3; i++) {
+                const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), i % 2 ? mat.foliage : mat.foliageLight);
+                bush.position.set(1.9 + i * 0.65, 0.25, -7.05);
+                bush.castShadow = true;
+                s.add(bush);
+            }
+            // Hidden trash bin cabinet (right front corner)
+            s.add(box(0.65, 0.85, 0.55, mat.conwood, 3.1, 0.44, -6.3));
+            // EV Charger wall box on right carport column/wall
+            s.add(box(0.14, 0.42, 0.28, mat.wallWhite, 3.32, 1.35, -5.0));
+            s.add(box(0.02, 0.12, 0.12, new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.8 }), 3.24, 1.42, -5.0, false, false));
+
+            // Wooden-motif porch steps leading to side-facing entrance
+            s.add(box(1.25, 0.09, 0.8, mat.conwood, -2.85, 0.045, -4.65, false, true));
+            s.add(box(1.25, 0.16, 0.7, mat.conwood, -2.85, 0.08, -4.35, false, true));
+
+            // Minimalist Car in Carport
+            const car = new THREE.Group();
+            car.add(box(1.75, 0.55, 3.6, mat.carBody, 0, 0.52, 0));
+            car.add(box(1.45, 0.48, 1.9, mat.carBody, 0, 1.0, 0.15));
+            [[-0.85, 0.26, -1.1], [0.85, 0.26, -1.1], [-0.85, 0.26, 1.1], [0.85, 0.26, 1.1]].forEach(([wx, wy, wz]) => {
+                const w = cyl(0.26, 0.26, 0.2, 12, mat.charcoal, wx, wy, wz);
+                w.rotation.z = Math.PI / 2;
+                car.add(w);
+            });
+            car.position.set(0.75, 0.04, -5.75);
+            s.add(car);
+
+            scene.add(s);
+        }
+
+        function buildFloor1() {
+            const f1 = groups.floor1;
+            const H = 3.4;
+
+            // Floor Slabs (Granite 80x80 Glossy)
+            f1.add(box(7.0, 0.16, 5.4, mat.floorTile, 0, 0.08, -1.5, false, true));
+            f1.add(box(3.3, 0.16, 6.3, mat.floorTile, -1.85, 0.08, 4.35, false, true));
+            f1.add(box(3.7, 0.16, 3.0, mat.floorTile, 1.65, 0.08, 6.0, false, true));
+
+            // Exterior Closed Walls
+            f1.add(box(0.2, H, 11.7, mat.wall, 3.4, H / 2, 1.65));
+            f1.add(box(7.0, H, 0.2, mat.wall, 0, H / 2, 7.4));
+
+            // Front Wall + Side-Facing Main Door + Horizontal Reflective Kitchen Window
+            f1.add(box(0.18, H, 1.1, mat.wall, -2.2, H / 2, -4.65));
+            f1.add(box(0.08, 2.35, 1.0, mat.conwood, -2.28, 1.33, -4.65));
+            f1.add(box(5.7, 1.25, 0.2, mat.wall, 0.65, 0.625, -4.1));
+            f1.add(box(5.7, 1.35, 0.2, mat.wall, 0.65, H - 0.675, -4.1));
+            f1.add(box(1.0, 0.8, 0.2, mat.wall, -1.7, 1.65, -4.1));
+            f1.add(box(0.5, 0.8, 0.2, mat.wall, 3.25, 1.65, -4.1));
+            f1.add(box(4.2, 0.8, 0.08, mat.reflectiveGlass, 0.9, 1.65, -4.1, false, false));
+            f1.add(box(4.2, 0.06, 0.12, mat.charcoal, 0.9, 1.28, -4.1));
+            f1.add(box(4.2, 0.06, 0.12, mat.charcoal, 0.9, 2.02, -4.1));
+
+            // Carport High Canopy with Downlights
+            f1.add(box(7.0, 0.18, 3.3, mat.wallWhite, 0, 3.31, -5.85));
+            f1.add(box(7.04, 0.22, 0.12, mat.charcoal, 0, 3.31, -7.45));
+            f1.add(box(0.12, 3.3, 0.12, mat.charcoal, -3.4, 1.65, -7.4));
+            f1.add(box(0.12, 3.3, 0.12, mat.charcoal, 3.4, 1.65, -7.4));
+            addLamp(f1, -1.8, 3.2, -5.8, 0.75);
+            addLamp(f1, 1.8, 3.2, -5.8, 0.75);
+
+            // Interior Partitions
+            f1.add(box(1.8, 0.9, 0.14, mat.wallWhite, -2.5, 0.6, -2.4));
+            for (let x = -3.25; x <= -1.65; x += 0.18) {
+                f1.add(box(0.06, 2.4, 0.08, mat.conwood, x, 2.15, -2.4));
+            }
+            f1.add(box(0.14, H, 3.0, mat.wallWhite, 0.2, H / 2, -0.3));
+            f1.add(box(2.2, H, 0.14, mat.wallWhite, 2.3, H / 2, -1.8));
+            f1.add(box(1.0, 1.1, 0.14, mat.wallWhite, 0.7, H - 0.55, -1.8));
+            f1.add(box(0.14, H, 2.9, mat.wallWhite, -0.1, H / 2, 5.95));
+            f1.add(box(2.1, H, 0.14, mat.wallWhite, -1.15, H / 2, 5.2));
+
+            // Topi-Topian (Rain Canopy over Courtyard Sliding Doors)
+            f1.add(box(3.5, 0.12, 0.55, mat.wall, 1.65, 3.34, 1.48));
+            f1.add(box(3.5, 0.12, 0.55, mat.wall, 1.65, 3.34, 4.22));
+            f1.add(box(0.55, 0.12, 3.3, mat.wall, 0.08, 3.34, 2.85));
+
+            // Sliding Glass Doors to Courtyard
+            f1.add(box(0.06, H - 0.2, 1.6, mat.glass, -0.2, H / 2 + 0.05, 3.6, false, false));
+            addSlidingDoor(f1, -0.16, 0.16, 2.0, 0.06, H - 0.24, 1.6, 'z', 1.35);
+
+            f1.add(box(1.6, H - 0.2, 0.06, mat.glass, 2.6, H / 2 + 0.05, 1.2, false, false));
+            addSlidingDoor(f1, 1.0, 0.16, 1.26, 1.6, H - 0.24, 0.06, 'x', 1.35);
+
+            f1.add(box(1.7, H - 0.2, 0.06, mat.glass, 2.55, H / 2 + 0.05, 4.5, false, false));
+            addSlidingDoor(f1, 0.85, 0.16, 4.44, 1.7, H - 0.24, 0.06, 'x', 1.45);
+
+            // --- FOYER, DAPUR LETTER-L & RUANG MAKAN ---
+            f1.add(box(1.2, 0.75, 0.36, mat.conwood, -2.5, 0.53, -3.8)); // Credenza
+            f1.add(box(0.6, 0.8, 0.04, mat.charcoal, -2.5, 1.75, -3.96)); // Framed artwork
+            f1.add(box(0.5, 0.7, 0.05, mat.fabricAccent, -2.5, 1.75, -3.95));
+
+            // Kitchen Counter + Upper Cabinets + Cooker Hood + Fridge
+            f1.add(box(3.4, 0.86, 0.62, mat.wallWhite, 1.55, 0.59, -3.65));
+            f1.add(box(3.42, 0.06, 0.65, mat.charcoal, 1.55, 1.04, -3.65));
+            f1.add(box(0.62, 0.86, 1.6, mat.wallWhite, 2.95, 0.59, -2.65));
+            f1.add(box(0.65, 0.06, 1.62, mat.charcoal, 2.95, 1.04, -2.65));
+            // Upper cabinets & Cooker Hood
+            f1.add(box(0.42, 0.75, 1.5, mat.conwood, 3.05, 2.55, -2.65));
+            f1.add(box(0.55, 0.18, 0.65, mat.chrome, 2.95, 2.1, -2.65));
+            // Fridge
+            f1.add(box(0.7, 1.95, 0.7, mat.charcoal, -0.55, 1.13, -3.62));
+            // Dining Table + 4 Chairs + Pendant Lamp
+            f1.add(box(1.45, 0.06, 0.88, mat.conwood, 0.45, 0.88, -2.55));
+            f1.add(box(0.08, 0.72, 0.65, mat.charcoal, -0.1, 0.52, -2.55));
+            f1.add(box(0.08, 0.72, 0.65, mat.charcoal, 1.0, 0.52, -2.55));
+            [-0.1, 0.95].forEach(cx => {
+                f1.add(box(0.42, 0.44, 0.42, mat.fabricGrey, cx, 0.38, -2.0));
+                f1.add(box(0.42, 0.44, 0.42, mat.fabricGrey, cx, 0.38, -3.1));
+            });
+            addLamp(f1, 0.45, 2.5, -2.55, 1.0, true);
+
+            // --- RUANG TAMU (Detailed Sofa, Pillows, LED TV Backdrop) ---
+            f1.add(box(2.4, 0.02, 2.8, mat.fabricGrey, -1.75, 0.17, 0.5, false, true));
+            f1.add(box(0.9, 0.4, 2.2, mat.fabricLight, -0.85, 0.36, 0.1));
+            f1.add(box(0.2, 0.42, 2.2, mat.fabricLight, -0.5, 0.68, 0.1));
+            // Accent Pillows
+            f1.add(box(0.16, 0.32, 0.35, mat.fabricAccent, -0.68, 0.68, -0.65));
+            f1.add(box(0.16, 0.32, 0.35, mat.fabricAccent, -0.68, 0.68, 0.85));
+            // Coffee Table + Book
+            f1.add(box(0.65, 0.3, 1.15, mat.conwood, -1.85, 0.31, 0.1));
+            f1.add(box(0.22, 0.04, 0.3, mat.wallWhite, -1.85, 0.48, 0.1));
+            // TV Cabinet & Full-Height Backlit Wall Panel
+            f1.add(box(0.38, 0.36, 2.3, mat.conwood, -3.15, 0.34, 0.1));
+            f1.add(box(0.08, 2.8, 2.2, mat.conwood, -3.32, 1.75, 0.1));
+            f1.add(box(0.06, 0.88, 1.48, mat.charcoal, -3.24, 1.42, 0.1));
+            // Warm LED strip behind TV panel
+            const ledMat = new THREE.MeshStandardMaterial({ color: 0xffedd5, emissive: 0xf59e0b, emissiveIntensity: 0.9 });
+            f1.add(box(0.02, 2.6, 0.04, ledMat, -3.35, 1.75, -1.02, false, false));
+            f1.add(box(0.02, 2.6, 0.04, ledMat, -3.35, 1.75, 1.22, false, false));
+            addLamp(f1, -1.7, 3.1, 0.2, 1.0);
+
+            // --- KAMAR TIDUR 1 & 2 (Berhadapan Mengapit Taman) ---
+            [[-0.55, -1.6, -0.9, -0.3], [6.15, 7.2, 6.3, 6.0]].forEach(([bz, hz, wz, lz], idx) => {
+                f1.add(box(1.75, 0.34, 2.0, mat.conwood, 2.1, 0.33, bz));
+                f1.add(box(1.65, 0.22, 1.9, mat.bedding, 2.1, 0.6, bz));
+                // Throw blanket & pillows
+                f1.add(box(1.68, 0.04, 0.7, mat.fabricGrey, 2.1, 0.72, idx === 0 ? bz + 0.5 : bz - 0.5));
+                f1.add(box(0.55, 0.12, 0.35, mat.fabricLight, 1.75, 0.75, idx === 0 ? bz - 0.72 : bz + 0.72));
+                f1.add(box(0.55, 0.12, 0.35, mat.fabricLight, 2.45, 0.75, idx === 0 ? bz - 0.72 : bz + 0.72));
+                // Headboard & Nightstand Lamp
+                f1.add(box(2.2, 1.0, 0.12, mat.conwood, 2.1, 0.66, hz));
+                f1.add(box(0.42, 0.45, 0.42, mat.conwood, 1.05, 0.38, idx === 0 ? hz + 0.28 : hz - 0.28));
+                f1.add(box(0.55, 2.35, 1.2, mat.wallWhite, idx === 0 ? 0.65 : 0.35, 1.33, wz));
+                addLamp(f1, 1.8, 3.1, lz, 0.85);
+            });
+
+            // --- STRAIGHT STAIRCASE + KM LT.1 ---
+            const steps = 14;
+            for (let i = 0; i < steps; i++) {
+                const sy = 0.28 + i * (3.22 / steps);
+                const sz = 2.85 + i * 0.26;
+                f1.add(box(1.12, 0.08, 0.25, mat.conwood, -2.84, sy, sz));
+            }
+            const rail = box(0.06, 0.06, 4.9, mat.conwood, -2.28, 2.5, 4.55);
+            rail.rotation.x = -0.68;
+            f1.add(rail);
+            f1.add(box(1.05, 1.25, 1.6, mat.wallWhite, -2.84, 0.78, 5.95)); // Under-stairs storage
+            f1.add(box(0.75, 0.75, 0.45, mat.wallWhite, -1.1, 0.53, 7.0)); // KM Vanity
+            f1.add(box(0.42, 0.45, 0.6, mat.bedding, -1.8, 0.38, 6.9)); // Toilet
+
+            scene.add(f1);
+        }
+
+        // =========================================================================
+        // 5. INNER COURTYARD (Taman Tropis / Kolam Koi Animasi / Zen)
+        // =========================================================================
+        function buildCourtyard(style = 'tropical') {
+            const c = groups.courtyard;
+            while (c.children.length > 0) c.remove(c.children[0]);
+            koiFishes.length = 0;
+
+            if (style === 'tropical') {
+                c.add(box(3.5, 0.12, 3.3, mat.grass, 1.55, 0.06, 2.85, false, true));
+                // White gravel border
+                c.add(box(0.55, 0.13, 3.3, mat.gravel, 3.02, 0.065, 2.85, false, true));
+                // Stepping stones
+                for (let i = 0; i < 4; i++) {
+                    c.add(box(0.75, 0.05, 0.48, mat.stone, 0.4 + i * 0.25, 0.13, 1.7 + i * 0.72, false, true));
+                }
+                // Wooden garden bench
+                c.add(box(0.5, 0.08, 1.55, mat.conwood, 2.88, 0.46, 2.85));
+                c.add(box(0.45, 0.38, 0.08, mat.charcoal, 2.88, 0.25, 2.25));
+                c.add(box(0.45, 0.38, 0.08, mat.charcoal, 2.88, 0.25, 3.45));
+                // Tall Layered Tropical Tree (Tabebuya / Ketapang Kencana)
+                const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.95 });
+                c.add(cyl(0.09, 0.16, 4.2, 8, trunkMat, 1.85, 2.1, 2.5));
+                [[1.85, 4.7, 2.5, 1.15], [1.15, 4.35, 2.95, 0.85], [2.5, 4.45, 2.2, 0.85], [1.8, 5.35, 2.6, 0.8]].forEach(([x, y, z, r], i) => {
+                    const lf = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), i % 2 ? mat.foliageLight : mat.foliage);
+                    lf.position.set(x, y, z);
+                    lf.scale.set(1.2, 0.65, 1.2);
+                    lf.castShadow = true;
+                    c.add(lf);
+                });
+                // Lower tropical ferns / monstera bushes
+                [[0.3, 0.32, 4.0], [2.4, 0.3, 1.6], [1.5, 0.28, 3.9]].forEach(([x, y, z], i) => {
+                    const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), i % 2 ? mat.foliageLight : mat.foliage);
+                    b.position.set(x, y, z);
+                    b.castShadow = true;
+                    c.add(b);
+                });
+            } else if (style === 'pond') {
+                c.add(box(3.5, 0.12, 3.3, mat.conwood, 1.55, 0.06, 2.85, false, true));
+                c.add(box(2.45, 0.14, 2.55, mat.charcoal, 1.75, 0.08, 2.85, false, true));
+                c.add(box(2.25, 0.16, 2.35, mat.water, 1.75, 0.11, 2.85, false, true));
+                for (let i = 0; i < 3; i++) {
+                    c.add(box(0.65, 0.18, 0.45, mat.stone, 1.05, 0.13, 2.0 + i * 0.85, false, true));
+                }
+                // Animated Koi Fish (4 fish swimming in ellipses)
+                const koiColors = [0xf97316, 0xef4444, 0xfef08a, 0xfb923c];
+                koiColors.forEach((col, i) => {
+                    const fish = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.24, 6), new THREE.MeshStandardMaterial({ color: col, roughness: 0.3 }));
+                    fish.rotation.x = Math.PI / 2;
+                    fish.userData = {
+                        cx: 1.85, cz: 2.85,
+                        rx: 0.55 + (i % 2) * 0.25,
+                        rz: 0.65 + (i % 3) * 0.15,
+                        speed: 0.6 + i * 0.18,
+                        phase: i * 1.6
+                    };
+                    c.add(fish);
+                    koiFishes.push(fish);
+                });
+                const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.95 });
+                c.add(cyl(0.07, 0.11, 3.5, 8, trunkMat, 2.95, 1.75, 1.75));
+                const lf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 1), mat.foliageLight);
+                lf.position.set(2.9, 3.85, 1.75);
+                lf.castShadow = true;
+                c.add(lf);
+            } else if (style === 'zen') {
+                c.add(box(3.5, 0.12, 3.3, mat.gravel, 1.55, 0.06, 2.85, false, true));
+                const r1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 0), mat.stone);
+                r1.scale.set(1.3, 0.65, 1.1);
+                r1.position.set(1.8, 0.28, 2.7);
+                r1.castShadow = true;
+                c.add(r1);
+                const r2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), mat.stone);
+                r2.position.set(2.5, 0.22, 3.3);
+                r2.castShadow = true;
+                c.add(r2);
+                const bambooMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.6 });
+                for (let i = 0; i < 6; i++) {
+                    c.add(cyl(0.035, 0.04, 4.6 + (i % 2) * 0.6, 6, bambooMat, 2.95, 2.3, 1.65 + i * 0.45));
+                }
+            }
+        }
+
+        // =========================================================================
+        // 6. BUILD FLOOR 2 + INTEGRATED LAUNDRY & DRYING AREA (LANTAI 2 BELAKANG)
+        // =========================================================================
+        function buildLaundryArea(parent, Y0) {
+            // Zone: X = -3.4 to -0.1, Z = +5.2 to +7.4 (Semi-outdoor back-left Floor 2)
+            const L = new THREE.Group();
+            const fy = Y0 + 0.2; // Floor surface Y = 3.6
+
+            // Anti-slip Terrazzo Floor Slab
+            L.add(box(3.4, 0.22, 2.3, mat.terrazzo, -1.75, Y0 + 0.11, 6.35, true, true));
+
+            // Minimalist Roster (Breeze-Block) Back Wall (Z = +7.38) for airflow & privacy
+            L.add(box(3.3, 3.2, 0.16, mat.roster, -1.75, fy + 1.6, 7.36, true, true));
+
+            // Transparent Skylight / Polycarbonate Roof with Charcoal Steel Beams
+            L.add(box(3.45, 0.05, 2.35, mat.skylight, -1.75, Y0 + 3.42, 6.35, false, false));
+            for (let x = -3.35; x <= -0.15; x += 0.8) {
+                L.add(box(0.06, 0.1, 2.35, mat.charcoal, x, Y0 + 3.36, 6.35));
+            }
+
+            // 1. Front-Loading Washing Machine (X = -0.55, Z = +6.9)
+            L.add(box(0.65, 0.85, 0.62, mat.wallWhite, -0.55, fy + 0.425, 6.9));
+            // Dark glass drum door + chrome ring
+            const drum = cyl(0.22, 0.22, 0.06, 18, mat.reflectiveGlass, -0.55, fy + 0.42, 6.58);
+            drum.rotation.x = Math.PI / 2;
+            L.add(drum);
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.025, 10, 20), mat.chrome);
+            ring.position.set(-0.55, fy + 0.42, 6.57);
+            L.add(ring);
+            // Control panel strip
+            L.add(box(0.6, 0.12, 0.04, mat.charcoal, -0.55, fy + 0.76, 6.59));
+
+            // 2. Utility Counter + Sink + Faucet (X = -1.45, Z = +6.9)
+            L.add(box(1.1, 0.85, 0.62, mat.wallWhite, -1.45, fy + 0.425, 6.9));
+            L.add(box(1.12, 0.05, 0.64, mat.stone, -1.45, fy + 0.86, 6.9));
+            L.add(box(0.55, 0.06, 0.42, mat.chrome, -1.45, fy + 0.87, 6.9)); // Basin
+            L.add(cyl(0.02, 0.02, 0.28, 8, mat.chrome, -1.45, fy + 1.02, 7.12)); // Faucet stem
+            L.add(box(0.03, 0.03, 0.16, mat.chrome, -1.45, fy + 1.15, 7.05)); // Faucet spout
+
+            // 3. Wall Shelf with Detergent Bottles & Folded Towels (above counter)
+            L.add(box(1.65, 0.05, 0.28, mat.conwood, -1.0, fy + 1.65, 7.12));
+            // Detergent bottles
+            L.add(cyl(0.06, 0.06, 0.26, 10, new THREE.MeshStandardMaterial({ color: 0x0284c7 }), -1.55, fy + 1.8, 7.12));
+            L.add(cyl(0.05, 0.05, 0.22, 10, new THREE.MeshStandardMaterial({ color: 0xf59e0b }), -1.35, fy + 1.78, 7.12));
+            // Folded towels stack
+            L.add(box(0.35, 0.08, 0.24, mat.bedding, -0.65, fy + 1.72, 7.12));
+            L.add(box(0.35, 0.08, 0.24, mat.fabricGrey, -0.65, fy + 1.81, 7.12));
+
+            // 4. Woven Laundry Basket (X = -2.25, Z = +6.9)
+            L.add(cyl(0.24, 0.19, 0.52, 12, mat.conwood, -2.25, fy + 0.26, 6.9));
+
+            // 5. Stainless Folding Drying Rack with Hanging Clothes & Towels (X = -2.15, Z = +5.85)
+            const rack = new THREE.Group();
+            // Left & right frames
+            rack.add(cyl(0.018, 0.018, 1.45, 8, mat.chrome, -0.68, 0.725, 0));
+            rack.add(cyl(0.018, 0.018, 1.45, 8, mat.chrome, 0.68, 0.725, 0));
+            rack.add(box(0.04, 0.04, 0.55, mat.chrome, -0.68, 0.02, 0));
+            rack.add(box(0.04, 0.04, 0.55, mat.chrome, 0.68, 0.02, 0));
+            // Top horizontal bar
+            const bar = cyl(0.018, 0.018, 1.4, 8, mat.chrome, 0, 1.42, 0);
+            bar.rotation.z = Math.PI / 2;
+            rack.add(bar);
+            // Hanging shirts & towels
+            const clothColors = [0x38bdf8, 0xf8fafc, 0xf59e0b, 0x94a3b8, 0x10b981];
+            clothColors.forEach((col, i) => {
+                const cx = -0.48 + i * 0.24;
+                rack.add(box(0.04, 0.62 + (i % 2) * 0.12, 0.42, new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 }), cx, 1.02, 0));
+            });
+            rack.position.set(-1.95, fy, 5.85);
+            L.add(rack);
+
+            addLamp(L, -1.7, Y0 + 3.25, 6.3, 0.85);
+            parent.add(L);
+        }
+
+        function buildFloor2() {
+            const f2 = groups.floor2;
+            const Y0 = 3.4;
+            const H = 3.4;
+
+            // Floor 2 Slabs (Wood Flooring, Leaving Courtyard Void OPEN!)
+            f2.add(box(3.7, 0.2, 6.0, mat.floorWood, 1.65, Y0 + 0.1, -1.8, true, true));
+            f2.add(box(3.3, 0.2, 8.2, mat.floorWood, -1.85, Y0 + 0.1, -1.3, true, true));
+            f2.add(box(2.0, 0.2, 2.4, mat.floorWood, -1.2, Y0 + 0.1, 4.0, true, true));
+            f2.add(box(3.7, 0.2, 3.0, mat.floorWood, 1.65, Y0 + 0.1, 6.0, true, true));
+
+            // Exterior Walls Floor 2
+            f2.add(box(0.2, H, 12.3, mat.wall, 3.4, Y0 + H / 2, 1.35));
+            f2.add(box(3.6, H, 0.2, mat.wall, 1.7, Y0 + H / 2, 7.4)); // Back wall behind Kamar Kosong B
+
+            // Front Cantilevered Box (Kamar Kosong A) with Conwood Slats & Horizontal Grooves (Tali Air)
+            f2.add(box(3.5, H, 0.22, mat.wall, 1.75, Y0 + H / 2, -4.7));
+            for (let x = 0.2; x <= 3.3; x += 0.22) {
+                f2.add(box(0.12, H - 0.3, 0.08, mat.conwood, x, Y0 + H / 2, -4.84));
+            }
+            f2.add(box(0.45, 1.9, 0.28, mat.charcoal, 0.9, Y0 + 1.8, -4.72));
+            f2.add(box(0.35, 1.8, 0.3, mat.reflectiveGlass, 0.9, Y0 + 1.8, -4.72, false, false));
+
+            // Front Balcony Glass Railing
+            f2.add(box(3.5, 1.0, 0.06, mat.glass, -1.75, Y0 + 0.7, -5.35, false, false));
+            f2.add(box(3.5, 0.05, 0.08, mat.charcoal, -1.75, Y0 + 1.2, -5.35));
+            f2.add(box(3.3, H - 0.2, 0.08, mat.glass, -1.85, Y0 + H / 2 + 0.1, -4.1, false, false));
+
+            // Interior Partitions
+            f2.add(box(0.14, H, 5.9, mat.wallWhite, 0.0, Y0 + H / 2, -1.75));
+            f2.add(box(0.14, H, 2.9, mat.wallWhite, 0.0, Y0 + H / 2, 5.95));
+            // Glass door partition into Laundry Area (Z = +5.2)
+            f2.add(box(1.5, H, 0.14, mat.wallWhite, -2.7, Y0 + H / 2, 5.2));
+            f2.add(box(1.0, 2.3, 0.06, mat.glass, -1.0, Y0 + 1.35, 5.2, false, false));
+
+            // Wide Void Windows
+            f2.add(box(0.06, H - 0.3, 3.3, mat.glass, -0.2, Y0 + H / 2 + 0.1, 2.85, false, false));
+            f2.add(box(3.4, H - 0.3, 0.06, mat.glass, 1.7, Y0 + H / 2 + 0.1, 1.2, false, false));
+            f2.add(box(3.4, H - 0.3, 0.06, mat.glass, 1.7, Y0 + H / 2 + 0.1, 4.5, false, false));
+
+            // Reading Area & Second Living Room
+            f2.add(box(0.55, 0.06, 2.1, mat.conwood, -0.55, Y0 + 0.94, 2.85));
+            f2.add(box(0.45, 0.45, 0.45, mat.fabricGrey, -1.15, Y0 + 0.45, 2.85));
+            f2.add(box(2.0, 0.02, 2.4, mat.fabricGrey, -1.75, Y0 + 0.21, -1.6, false, true));
+            f2.add(box(0.85, 0.38, 2.0, mat.fabricLight, -0.75, Y0 + 0.39, -1.6));
+            f2.add(box(0.2, 0.4, 2.0, mat.fabricLight, -0.4, Y0 + 0.7, -1.6));
+            f2.add(box(0.55, 0.28, 0.95, mat.conwood, -1.75, Y0 + 0.34, -1.6));
+
+            addLamp(f2, -1.7, Y0 + 3.1, -1.5, 0.9);
+            addLamp(f2, 1.7, Y0 + 3.1, -1.8, 0.9);
+            addLamp(f2, 1.7, Y0 + 3.1, 6.0, 0.9);
+
+            // Build Integrated Laundry & Drying Area
+            buildLaundryArea(f2, Y0);
+
+            f2.add(groups.flexFront);
+            f2.add(groups.flexBack);
+            scene.add(f2);
+        }
+
+        function buildRoofAndCutawayWalls() {
+            const Y = 6.8;
+            // Cutaway Roof
+            groups.roofCutaway.add(box(3.7, 0.22, 6.2, mat.wall, 1.65, Y + 0.11, -1.8));
+            groups.roofCutaway.add(box(3.7, 0.22, 3.1, mat.wall, 1.65, Y + 0.11, 6.0));
+            groups.roofCutaway.add(box(0.25, 0.22, 3.3, mat.charcoal, 3.38, Y + 0.11, 2.85));
+            scene.add(groups.roofCutaway);
+
+            // Full Roof (Keeps Courtyard Void AND Laundry Skylight OPEN!)
+            groups.roofFull.add(box(7.3, 0.24, 6.4, mat.wall, 0, Y + 0.12, -2.0));
+            groups.roofFull.add(box(3.5, 0.24, 4.0, mat.wall, -1.9, Y + 0.12, 3.2));
+            groups.roofFull.add(box(3.8, 0.24, 3.2, mat.wall, 1.75, Y + 0.12, 6.1));
+            groups.roofFull.add(box(7.34, 0.36, 0.16, mat.charcoal, 0, Y + 0.3, -5.15));
+            groups.roofFull.visible = false;
+            scene.add(groups.roofFull);
+
+            // Left Exterior Wall (Hidden in Cutaway, Visible in Exterior)
+            groups.leftWallCutaway.add(box(0.2, 6.8, 11.7, mat.wall, -3.4, 3.4, 1.65));
+            groups.leftWallCutaway.visible = false;
+            scene.add(groups.leftWallCutaway);
+        }
+
+        // =========================================================================
+        // 7. FLEXIBLE ROOMS CUSTOMIZATION (Lt. 2)
+        // =========================================================================
+        function populateFlexRoom(group, centerX, centerZ, mode) {
+            while (group.children.length > 0) group.remove(group.children[0]);
+            if (mode === 'empty') return;
+            const Y = 3.6;
+
+            if (mode === 'bedroom') {
+                group.add(box(1.8, 0.34, 2.0, mat.conwood, centerX, Y + 0.17, centerZ));
+                group.add(box(1.7, 0.22, 1.9, mat.bedding, centerX, Y + 0.44, centerZ));
+                group.add(box(2.2, 0.95, 0.12, mat.conwood, centerX, Y + 0.48, centerZ - 1.05));
+                group.add(box(0.55, 2.2, 1.2, mat.wallWhite, centerX - 1.2, Y + 1.1, centerZ - 0.3));
+            } else if (mode === 'office') {
+                group.add(box(1.6, 0.06, 0.75, mat.conwood, centerX, Y + 0.74, centerZ - 0.4));
+                group.add(box(0.06, 0.72, 0.65, mat.charcoal, centerX - 0.72, Y + 0.36, centerZ - 0.4));
+                group.add(box(0.06, 0.72, 0.65, mat.charcoal, centerX + 0.72, Y + 0.36, centerZ - 0.4));
+                group.add(box(0.65, 0.4, 0.05, mat.charcoal, centerX, Y + 1.05, centerZ - 0.55));
+                group.add(box(0.5, 0.45, 0.5, mat.fabricGrey, centerX, Y + 0.35, centerZ + 0.3));
+                group.add(box(0.38, 2.0, 1.6, mat.conwood, centerX + 1.3, Y + 1.0, centerZ));
+            } else if (mode === 'lounge') {
+                group.add(box(2.2, 0.02, 2.2, mat.fabricGrey, centerX, Y + 0.01, centerZ, false, true));
+                group.add(box(1.9, 0.36, 0.85, mat.fabricLight, centerX, Y + 0.18, centerZ - 0.7));
+                group.add(box(1.9, 0.4, 0.2, mat.fabricLight, centerX, Y + 0.5, centerZ - 1.05));
+                group.add(cyl(0.45, 0.45, 0.3, 16, mat.conwood, centerX, Y + 0.15, centerZ + 0.25));
+            }
+        }
+
+        // =========================================================================
+        // 8. SUNLIGHT, STARS, TIMELAPSE & VIEW MODES
+        // =========================================================================
+        function createStars() {
+            const geo = new THREE.BufferGeometry();
+            const verts = [];
+            for (let i = 0; i < 350; i++) {
+                verts.push((Math.random() - 0.5) * 90, 18 + Math.random() * 45, (Math.random() - 0.5) * 90);
+            }
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+            starField = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.22, transparent: true, opacity: 0 }));
+            scene.add(starField);
+        }
+
+        function updateSun(hour) {
+            currentHour = hour;
+            const h = Math.floor(hour);
+            const m = Math.round((hour - h) * 60);
+            const str = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+            document.getElementById('time-display').textContent = `${str} WIB`;
+            document.getElementById('slider-time-label').textContent = str;
+            document.getElementById('time-slider').value = hour;
+
+            const t = Math.max(0, Math.min(1, (hour - 6) / 12));
+            const angle = t * Math.PI;
+            const r = 24;
+            const sx = Math.cos(angle) * r;
+            const sy = Math.sin(angle) * r;
+            const sz = -6 + Math.sin(angle) * 8;
+
+            const isNight = hour >= 18.25 || hour <= 5.75;
+            const isEvening = hour >= 16.5 && hour < 18.25;
+            const isMorning = hour >= 6 && hour < 8.5;
+
+            if (!isNight) {
+                sunLight.position.set(sx, Math.max(3, sy), sz);
+                if (isMorning) {
+                    sunLight.color.setHex(0xffd6a5);
+                    sunLight.intensity = 1.25;
+                    scene.background.setHex(0xdbeafe);
+                    document.getElementById('light-status').textContent = "Cahaya Pagi Hangat";
+                } else if (isEvening) {
+                    sunLight.color.setHex(0xff9b54);
+                    sunLight.intensity = 1.05;
+                    scene.background.setHex(0x475569);
+                    document.getElementById('light-status').textContent = "Senja • Lampu Menyala";
+                } else {
+                    sunLight.color.setHex(0xfffaf0);
+                    sunLight.intensity = 1.65;
+                    scene.background.setHex(0xe0f2fe);
+                    document.getElementById('light-status').textContent = "Cahaya Siang Optimal";
+                }
+                hemiLight.intensity = isEvening ? 0.45 : 0.7;
+                ambientLight.intensity = isEvening ? 0.25 : 0.35;
+                if (starField) starField.material.opacity = 0;
+            } else {
+                sunLight.position.set(-10, 18, -10);
+                sunLight.color.setHex(0x64748b);
+                sunLight.intensity = 0.22;
+                scene.background.setHex(0x0f172a);
+                hemiLight.intensity = 0.2;
+                ambientLight.intensity = 0.15;
+                document.getElementById('light-status').textContent = "Malam • Lampu Interior";
+                if (starField) starField.material.opacity = 0.85;
+            }
+
+            let lampFactor = 0;
+            if (hour >= 17.0) lampFactor = Math.min(1, (hour - 17.0) / 1.0);
+            else if (hour <= 6.75) lampFactor = Math.min(1, (6.75 - hour) / 0.75);
+
+            interiorLights.forEach(l => l.intensity = l.userData.maxIntensity * lampFactor);
+            lampShades.forEach(s => s.material.emissiveIntensity = 0.18 + lampFactor * 1.4);
+        }
+
+        function setViewMode(mode) {
+            groups.floor1.visible = true;
+            groups.courtyard.visible = true;
+            groups.floor2.visible = (mode !== 'floor1');
+            groups.roofCutaway.visible = (mode === 'cutaway');
+            groups.roofFull.visible = (mode === 'exterior');
+            groups.leftWallCutaway.visible = (mode === 'exterior');
+
+            document.querySelectorAll('.view-btn').forEach(btn => {
+                const active = btn.dataset.view === mode;
+                btn.className = active
+                    ? "view-btn py-2.5 px-3 rounded-xl bg-amber-500/20 border border-amber-400/60 text-amber-200 font-medium text-left transition-all"
+                    : "view-btn py-2.5 px-3 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 text-left transition-all";
+            });
+        }
+
+        function focusRoom(key) {
+            const p = roomPresets[key];
+            if (!p) return;
+            if (p.view) setViewMode(p.view);
+            targetCamPos.set(...p.pos);
+            targetLookAt.set(...p.target);
+            isTransitioning = true;
+
+            document.getElementById('info-title').textContent = p.title;
+            document.getElementById('info-badge').textContent = p.badge;
+            document.getElementById('info-desc').textContent = p.desc;
+            const card = document.getElementById('info-card');
+            card.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-4');
+            card.classList.add('opacity-100', 'translate-y-0');
+
+            document.querySelectorAll('.room-btn').forEach(btn => {
+                const active = btn.dataset.room === key;
+                if (btn.dataset.room === 'laundry') {
+                    btn.className = active
+                        ? "room-btn flex items-center justify-between py-2.5 px-3 rounded-xl bg-sky-500/35 border border-sky-300 text-white font-semibold transition-all"
+                        : "room-btn flex items-center justify-between py-2.5 px-3 rounded-xl bg-sky-500/15 border border-sky-400/40 text-sky-100 hover:bg-sky-500/25 transition-all";
+                } else {
+                    btn.className = active
+                        ? "room-btn flex items-center justify-between py-2.5 px-3 rounded-xl bg-white/15 border border-white/25 text-white font-medium transition-all"
+                        : "room-btn flex items-center justify-between py-2.5 px-3 rounded-xl bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 transition-all";
+                }
+            });
+            document.querySelectorAll('.map-room').forEach(r => r.classList.toggle('active', r.dataset.room === key));
+        }
+
+        // =========================================================================
+        // 9. INIT & ANIMATION LOOP
+        // =========================================================================
+        const clock = new THREE.Clock();
+
+        function init() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xe0f2fe);
+            scene.fog = new THREE.Fog(0xe0f2fe, 30, 75);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 140);
+            camera.position.copy(targetCamPos);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.05;
+            container.appendChild(renderer.domElement);
+
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.maxPolarAngle = Math.PI / 2 - 0.02;
+            controls.minDistance = 3.5;
+            controls.maxDistance = 38;
+            controls.target.copy(targetLookAt);
+            controls.addEventListener('start', () => { isTransitioning = false; });
+
+            ambientLight = new THREE.AmbientLight(0xffffff, 0.35);
+            scene.add(ambientLight);
+            hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x475569, 0.7);
+            scene.add(hemiLight);
+
+            sunLight = new THREE.DirectionalLight(0xfffaf0, 1.6);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.set(2048, 2048);
+            sunLight.shadow.camera.near = 2;
+            sunLight.shadow.camera.far = 55;
+            const d = 14;
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            sunLight.shadow.bias = -0.0005;
+            scene.add(sunLight);
+
+            createStars();
+            buildSite();
+            buildFloor1();
+            buildCourtyard('tropical');
+            scene.add(groups.courtyard);
+            buildFloor2();
+            buildRoofAndCutawayWalls();
+
+            updateSun(10.5);
+            setupUI();
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            animate();
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+            const elapsed = clock.elapsedTime;
+
+            if (isTransitioning) {
+                camera.position.lerp(targetCamPos, 0.065);
+                controls.target.lerp(targetLookAt, 0.065);
+                if (camera.position.distanceTo(targetCamPos) < 0.08 && controls.target.distanceTo(targetLookAt) < 0.08) {
+                    isTransitioning = false;
+                }
+            }
+
+            if (isTimelapse) {
+                let nextH = currentHour + dt * 1.15;
+                if (nextH > 21) nextH = 6;
+                updateSun(nextH);
+            }
+
+            // Animate Koi Fish if pond is active
+            koiFishes.forEach(f => {
+                const u = f.userData;
+                const ang = elapsed * u.speed + u.phase;
+                const nx = u.cx + Math.cos(ang) * u.rx;
+                const nz = u.cz + Math.sin(ang) * u.rz;
+                const dx = -Math.sin(ang) * u.rx;
+                const dz = Math.cos(ang) * u.rz;
+                f.position.set(nx, 0.19, nz);
+                f.rotation.z = -Math.atan2(dz, dx) + Math.PI / 2;
+            });
+
+            scene.fog.color.copy(scene.background);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // =========================================================================
+        // 10. UI EVENTS
+        // =========================================================================
+        function setupUI() {
+            const sidebar = document.getElementById('sidebar');
+            const minimap = document.getElementById('minimap-panel');
+
+            document.getElementById('toggle-sidebar-btn').addEventListener('click', () => sidebar.classList.toggle('sidebar-collapsed'));
+            document.getElementById('close-sidebar-btn').addEventListener('click', () => sidebar.classList.add('sidebar-collapsed'));
+            document.getElementById('toggle-minimap-btn').addEventListener('click', () => minimap.classList.toggle('minimap-hidden'));
+
+            if (window.innerWidth < 640) {
+                sidebar.classList.add('sidebar-collapsed');
+                minimap.classList.add('minimap-hidden');
+            }
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.tab-btn').forEach(b => b.className = "tab-btn py-2 rounded-lg text-slate-300 hover:bg-white/10 transition-all");
+                    btn.className = "tab-btn py-2 rounded-lg bg-amber-500 text-slate-950 font-semibold transition-all";
+                    document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+                    document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+                });
+            });
+
+            document.querySelectorAll('.view-btn').forEach(btn => btn.addEventListener('click', () => setViewMode(btn.dataset.view)));
+
+            document.querySelectorAll('.room-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    focusRoom(btn.dataset.room);
+                    if (window.innerWidth < 640) sidebar.classList.add('sidebar-collapsed');
+                });
+            });
+
+            const btnL1 = document.getElementById('map-btn-l1');
+            const btnL2 = document.getElementById('map-btn-l2');
+            const svg1 = document.getElementById('svg-floor1');
+            const svg2 = document.getElementById('svg-floor2');
+
+            btnL1.addEventListener('click', () => {
+                btnL1.className = "px-2 py-1 rounded-md bg-amber-500 text-slate-950 font-semibold";
+                btnL2.className = "px-2 py-1 rounded-md text-slate-300 hover:text-white";
+                svg1.classList.remove('hidden');
+                svg2.classList.add('hidden');
+            });
+            btnL2.addEventListener('click', () => {
+                btnL2.className = "px-2 py-1 rounded-md bg-amber-500 text-slate-950 font-semibold";
+                btnL1.className = "px-2 py-1 rounded-md text-slate-300 hover:text-white";
+                svg2.classList.remove('hidden');
+                svg1.classList.add('hidden');
+            });
+
+            document.querySelectorAll('.map-room').forEach(el => el.addEventListener('click', () => focusRoom(el.dataset.room)));
+
+            document.getElementById('close-info-btn').addEventListener('click', () => {
+                const card = document.getElementById('info-card');
+                card.classList.add('opacity-0', 'pointer-events-none', 'translate-y-4');
+                card.classList.remove('opacity-100', 'translate-y-0');
+            });
+
+            document.getElementById('door-slider').addEventListener('input', (e) => {
+                const v = parseFloat(e.target.value);
+                slidingDoors.forEach(d => {
+                    const pos = d.closedVal + (d.openVal - d.closedVal) * v;
+                    if (d.axis === 'x') d.mesh.position.x = pos;
+                    else d.mesh.position.z = pos;
+                });
+                const lbl = document.getElementById('door-pct-label');
+                lbl.textContent = v === 0 ? "Tertutup" : (v >= 0.95 ? "Terbuka Penuh" : `${Math.round(v * 100)}% Terbuka`);
+            });
+
+            document.getElementById('courtyard-select').addEventListener('change', (e) => buildCourtyard(e.target.value));
+            document.getElementById('flex-front-select').addEventListener('change', (e) => populateFlexRoom(groups.flexFront, 1.75, -1.6, e.target.value));
+            document.getElementById('flex-back-select').addEventListener('change', (e) => populateFlexRoom(groups.flexBack, 1.75, 5.95, e.target.value));
+
+            document.querySelectorAll('.wall-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    mat.wall.color.set(btn.dataset.wall);
+                    document.querySelectorAll('.wall-btn').forEach(b => b.className = "wall-btn p-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 flex flex-col items-center gap-1.5 transition-all");
+                    btn.className = "wall-btn p-2 rounded-xl bg-white/15 border border-amber-400 flex flex-col items-center gap-1.5 transition-all";
+                });
+            });
+
+            document.querySelectorAll('.wood-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    mat.conwood.color.set(btn.dataset.wood);
+                    document.querySelectorAll('.wood-btn').forEach(b => b.className = "wood-btn p-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 flex flex-col items-center gap-1.5 transition-all");
+                    btn.className = "wood-btn p-2 rounded-xl bg-white/15 border border-amber-400 flex flex-col items-center gap-1.5 transition-all";
+                });
+            });
+
+            const timeSlider = document.getElementById('time-slider');
+            timeSlider.addEventListener('input', (e) => {
+                isTimelapse = false;
+                document.getElementById('timelapse-label').textContent = "Putar Otomatis (Timelapse)";
+                updateSun(parseFloat(e.target.value));
+            });
+
+            document.querySelectorAll('.preset-time-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    isTimelapse = false;
+                    document.getElementById('timelapse-label').textContent = "Putar Otomatis (Timelapse)";
+                    updateSun(parseFloat(btn.dataset.time));
+                });
+            });
+
+            document.getElementById('timelapse-btn').addEventListener('click', () => {
+                isTimelapse = !isTimelapse;
+                document.getElementById('timelapse-label').textContent = isTimelapse ? "Hentikan Timelapse" : "Putar Otomatis (Timelapse)";
+            });
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
